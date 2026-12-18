@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ESP</title>
+<style>
+  html, body {
+    margin: 0; padding: 0;
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: transparent;
+    pointer-events: none;
+  }
+  #esp {
+    position: fixed;
+    inset: 0;
+    width: 100%; height: 100%;
+    display: block;
+  }
+</style>
+</head>
+<body>
+<canvas id="esp"></canvas>
+<script>
+(function () {
+  'use strict';
+
+  const canvas = document.getElementById('esp');
+  const ctx = canvas.getContext('2d');
+  let dpr = window.devicePixelRatio || 1;
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Cores
+  const COLOR_ENEMY = '#ff3b5c';
+  const COLOR_TEAM  = '#22e06b';
+  const COLOR_TEXT  = '#ffffff';
+  const COLOR_DIST  = '#00e5ff';
+  const COLOR_HP_BG = 'rgba(0,0,0,0.6)';
+
+  function drawBox(p, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(p.x, p.y, p.w, p.h);
+    // cantos
+    const c = Math.max(4, Math.min(14, p.w * 0.15));
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    // topo-esquerda
+    ctx.moveTo(p.x, p.y + c); ctx.lineTo(p.x, p.y); ctx.lineTo(p.x + c, p.y);
+    // topo-direita
+    ctx.moveTo(p.x + p.w - c, p.y); ctx.lineTo(p.x + p.w, p.y); ctx.lineTo(p.x + p.w, p.y + c);
+    // baixo-esquerda
+    ctx.moveTo(p.x, p.y + p.h - c); ctx.lineTo(p.x, p.y + p.h); ctx.lineTo(p.x + c, p.y + p.h);
+    // baixo-direita
+    ctx.moveTo(p.x + p.w - c, p.y + p.h); ctx.lineTo(p.x + p.w, p.y + p.h); ctx.lineTo(p.x + p.w, p.y + p.h - c);
+    ctx.stroke();
+  }
+
+  function drawHealth(p, color) {
+    const barW = p.w;
+    const barH = 4;
+    const y = p.y - 8;
+    const hp = Math.max(0, Math.min(100, p.hp));
+
+    ctx.fillStyle = COLOR_HP_BG;
+    ctx.fillRect(p.x, y, barW, barH);
+
+    ctx.fillStyle = color;
+    ctx.fillRect(p.x, y, barW * (hp / 100), barH);
+
+    ctx.fillStyle = COLOR_TEXT;
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(Math.round(hp) + '', p.x, y - 2);
+  }
+
+  function drawName(p, color) {
+    ctx.fillStyle = color;
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(p.name, p.x + p.w / 2, p.y - 14);
+  }
+
+  function drawDistance(p) {
+    ctx.fillStyle = COLOR_DIST;
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(Math.round(p.dist) + 'm', p.x + p.w / 2, p.y + p.h + 4);
+  }
+
+  function drawSkeleton(p, color) {
+    if (!p.skeleton || !p.skeleton.length) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < p.skeleton.length; i++) {
+      const seg = p.skeleton[i];
+      const a = seg[0];
+      const b = seg[1];
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+    }
+    ctx.stroke();
+
+    // pontos das juntas
+    ctx.fillStyle = color;
+    for (let i = 0; i < p.skeleton.length; i++) {
+      const a = p.skeleton[i][0];
+      ctx.beginPath();
+      ctx.arc(a[0], a[1], 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function drawPlayer(p) {
+    if (!p || p.w <= 0 || p.h <= 0) return;
+
+    const color = (p.team === 0) ? COLOR_ENEMY : COLOR_TEAM;
+
+    if (p.box) drawBox(p, color);
+    if (p.skeleton) drawSkeleton(p, color);
+    if (p.health) drawHealth(p, color);
+    if (p.name) drawName(p, color);
+    if (p.dist != null) drawDistance(p);
+  }
+
+  window.EspBridge = {
+    clear() {
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    },
+    update(payload) {
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      if (!payload || !payload.players || !payload.players.length) return;
+      for (let i = 0; i < payload.players.length; i++) {
+        drawPlayer(payload.players[i]);
+      }
+    }
+  };
+})();
+</script>
+</body>
+</html>
